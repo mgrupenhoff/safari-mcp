@@ -1,0 +1,47 @@
+# Fork builds: pushing a fork release tag packs the tagged commit with npm and publishes the
+# tarball as a GitHub release, which mgrupenhoff/tap's safari-mcp formula installs:
+#   git tag v2.25.0-mg.1 && git push fork v2.25.0-mg.1
+# The tag (without its leading "v") becomes the package version, so main needs no version bump.
+# The release is created with the workflow's token, which does not trigger release.yml's npm publish.
+# Runs on Linux like upstream's own npm publish (release.yml): macOS runners can wait in a queue
+# for longer than a job may. Run `npm test` on a Mac before tagging: the suite needs macOS, and
+# CI runs it on pushes to main.
+name: Fork release
+
+on:
+  push:
+    tags: ["v*-mg.*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: github.repository == 'mgrupenhoff/safari-mcp'
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        run: npm ci --force
+
+      - name: Pack
+        run: |
+          npm version "${TAG#v}" --no-git-tag-version
+          npm pack
+          shasum -a 256 "safari-mcp-${TAG#v}.tgz"
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$TAG" "safari-mcp-${TAG#v}.tgz"
+          --title "safari-mcp $TAG"
+          --generate-notes
+          --notes "Unofficial fork build of safari-mcp with changes not yet merged upstream. Install with: brew install mgrupenhoff/tap/safari-mcp"
