@@ -66,6 +66,7 @@
     "index.js",
     "pairing.js",
     "transport.js",
+    "settings-file.js",
     "response.js",
     "safari.js",
     "session-context.js",
