@@ -370,7 +370,7 @@ Every request must then carry the token, and anything else gets `401`:
 { "mcpServers": { "safari-mcp": { "type": "http", "url": "http://127.0.0.1:9225/mcp", "headers": { "Authorization": "Bearer <token>" } } } }
 ```
 
-`SAFARI_MCP_HTTP_TOKEN` takes the token itself instead of a file. The daemon refuses to start, rather than leave the port open, when the token file is missing or empty, when the token is shorter than 32 characters, or when the file can be read by anyone but you (`chmod 600` it). The token keeps out processes that cannot read it, such as sandboxed apps and other user accounts; a process running as you can read the file. Without a token the daemon starts as before and prints a warning. A request body over 10 MB is refused with `413`.
+`SAFARI_MCP_HTTP_TOKEN` takes the token itself instead of a file. The daemon refuses to start, rather than leave the port open, when the token file is missing or empty, when the token is shorter than 32 characters, or when the file can be read by anyone but you (`chmod 600` it). The token keeps out processes that cannot read it, such as sandboxed apps and other user accounts; a process running as you can read the file. Without a token the daemon starts as before and prints a warning. A request body over 10 MB is refused with `413`. A launcher that cannot set variables (for example `brew services`) can put `SAFARI_MCP_HTTP_TOKEN_FILE=…` in the [settings file](#settings-file).
 
 This also drops process count sharply: ~17 node processes for 17 concurrent sessions becomes 1.
 
@@ -421,8 +421,23 @@ What the flag deliberately does *not* do:
 | `SAFARI_MCP_SCREENSHOT_MAX_WIDTH` | unset | Downscale every `safari_screenshot` to this pixel width (Retina captures are 2× the viewport). Per-call `maxWidth` overrides it. |
 | `SAFARI_MCP_KEEPALIVE_TAB` | off | Keep one daemon-served page open in the profile window so Safari never parks the extension worker between commands. |
 | `SAFARI_MCP_OPEN_WINDOW_CMD` | unset | Command run with the profile name when the profile window is absent (e.g. after a reboot). Must open the window without focusing Safari. |
+| `SAFARI_MCP_ENV_FILE` | `~/.config/safari-mcp/env` | Settings file to read instead of the default one (see below). Environment only: it does nothing inside the file. |
 
 `SAFARI_MCP_RAISE_ON_NAVIGATE=1` is for agents whose whole point is *showing* you a page — a voice assistant answering "open YouTube", a demo driver. Everything else should leave it off: by default Safari MCP works in the background and hands focus back to whatever app you were using, so an agent can drive a page while you keep typing somewhere else.
+
+### Settings file
+
+A launcher that cannot set environment variables, such as `brew services`, can still configure the server through a settings file. `~/.config/safari-mcp/env` (or the file `SAFARI_MCP_ENV_FILE` names) holds the same variables as `KEY=VALUE` lines:
+
+```
+# ~/.config/safari-mcp/env
+SAFARI_MCP_ALLOW_USER_TABS=1
+MCP_MAX_TABS=8
+```
+
+A variable that is already set in the environment wins over the file. Only `SAFARI_MCP_*`, `MCP_*` and `SAFARI_PROFILE` are read; any other key is ignored with a warning on stderr. The token itself is refused too: put it in a file and name that file with `SAFARI_MCP_HTTP_TOKEN_FILE`. A missing default file is fine, but a file named by `SAFARI_MCP_ENV_FILE` that is missing, or one that cannot be read, stops startup with a message naming it.
+
+Every safari-mcp process reads the file, including the per-session stdio ones a client starts. Keep `SAFARI_MCP_HTTP=1` in the daemon's own launcher (plist or service definition), not in the file, or those processes would try to start daemons of their own.
 
 ---
 

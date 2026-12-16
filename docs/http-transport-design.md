@@ -19,6 +19,8 @@ SAFARI_MCP_HTTP_PORT=9225    → listen port (default 9225; distinct from 9224 e
 
 A single launchd daemon runs the `SAFARI_MCP_HTTP=1` instance; all Claude sessions connect over HTTP (`type: http` in `.mcp.json`).
 
+A launchd job or `brew services` cannot always set environment variables, so the daemon also reads settings from `~/.config/safari-mcp/env` (`KEY=VALUE` lines, or the file `SAFARI_MCP_ENV_FILE` names). A variable already in the environment wins over the file. See the README's "Settings file".
+
 ## Key decisions
 
 - **State is shared on purpose.** ownership (`_ownedTabURLs`, on-disk + TTL), `_openedTabs`, and the extension host (9224) stay module-global. Correct because there is ONE physical Safari window — `MAX_TABS` budget and tab list should reflect that one window. The user-tab protection (`_isURLOwned`) is preserved.
